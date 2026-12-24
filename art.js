@@ -32,11 +32,6 @@ export const SCHEMES = {
     rain: "13262a 2f5752 d8622c 7fa89a c8d3ae f9f3d8", rainN: "0d191b 22403e c65a2a 527c72 a2b492 f5efd4", storm: "20140f 54331d ffb01f 8a7050 d6bd8c fff3d2", stormN: "150c08 3b2212 ffa61a 6e5438 b99c6a fcedc8", snow: "253a40 6d8a86 e06a36 b6cfc4 eee9d6 fffdf4", fog: "4d2f18 9d7038 d8642a eab469 fae0a8 fff9e4",
     cloudy: "28352e 6b7350 d8602c b3b78c e6d8a8 fdf6de", cloudyN: "1a140f 43321f c2562a 7f6c4c c0a878 f8edcf" },
 };
-// A set made of moods from the others. Pomegranate's overcast is worked out from its day and rain, so it stands here as inks.
-{
-  const { A, B, C, E } = SCHEMES;
-  SCHEMES.G = { name: "Claude Mix", dawn: E.dawn, day: A.day, dusk: A.dusk, fog: A.fog, cloudy: "2f221b 646c36 ba442d 84af94 d9c078 fcf5de", night: B.night, cloudyN: B.cloudyN, rain: B.rain, rainN: B.rainN, storm: B.storm, stormN: B.stormN, snow: C.snow };
-}
 const RAMPS = { rainN: ["013", "0135", "0134", "0134", "1345", "0134", "0134", 4],   // sky, sea, land, leaves, mill, cloud, roof, spars
   day: ["45", "35", "0145", "0135", "345", "345", "024", 0], dawn: ["345", "2345", "0134", "0134", "2345", "2345", "023", 0], dusk: ["2345", "2345", "0134", "0114", "2345", "2345", "023", 0], night: ["012", "0135", "0123", "0134", "12345", "0123", "0234", 4],
   cloudy: ["345", "345", "0145", "0135", "1345", "345", "024", 0], rain: ["134", "134", "0134", "0134", "1345", "134", "023", 0], storm: ["134", "0134", "0134", "0134", "1345", "0134", "013", 0], black: ["013", "0134", "0134", "0134", "1345", "0134", "0134", 4], snow: ["345", "345", "1345", "0135", "3455", "345", "024", 0], fog: ["345", "45", "1345", "1134", "345", "45", "123", 1],
@@ -54,8 +49,21 @@ export function scheme(d, set = "A") {
   P = P.map(p => p.map(round));
   const lum = P.map(p => p.reduce((s, v, i) => s + ((v / 255 + 0.055) / 1.055) ** 2.4 * [0.2126, 0.7152, 0.0722][i], 0.05));
   const [air, sea, land, leaf, , cloud] = R.map(r => (typeof r === "string" ? [...r].map(Number) : r)), veiled = !/clear|partly/.test(kind);
-  return { rgb: P, key: set + kind + sky, air, sea, land, leaf, cloud, veiled, wet: wet || storm, snow: kind === "snow", fog: kind === "fog", storm, night: sky === "night", onAir: lum[5] / lum[air[0]] > lum[air[0]] / lum[0] ? 5 : 0 };
+  return { rgb: P, key: set + (INKS.mark ?? "") + kind + sky, air, sea, land, leaf, cloud, veiled, wet: wet || storm, snow: kind === "snow", fog: kind === "fog", storm, night: sky === "night", onAir: lum[5] / lum[air[0]] > lum[air[0]] / lum[0] ? 5 : 0 };
 }
+
+/* ---------- Sets made of moods from the others ---------- */
+// each mood: [its name, the weather and the light that show it]
+export const MOODS = { dawn: ["Dawn", "partly", "dawn"], day: ["Sunny", "clear", "day"], dusk: ["Sunset", "clear", "dusk"], night: ["Night", "clear", "night"], cloudy: ["Overcast", "cloudy", "day"], rain: ["Rain", "rain", "day"], storm: ["Storm", "storm", "night"], snow: ["Snow", "snow", "day"], fog: ["Fog", "fog", "day"] };
+export const BASIC = Object.keys(SCHEMES);
+// picks: the set that each mood comes from, { dawn: "E", ... }. A mood with none comes from A. A cloudy night goes with the night, a wet one with its rain or storm
+export function mixed(name, picks) {
+  const from = k => (BASIC.includes(picks[k]) ? picks[k] : "A"), made = (id, kind, sky) => scheme({ kind, sky }, id).rgb.map(p => p.map(v => v.toString(16).padStart(2, "0")).join("")).join(" ");
+  const S = { name, mark: Object.keys(MOODS).map(from).join("") }; for (const k in MOODS) S[k] = SCHEMES[from(k)][k];
+  return { ...S, cloudy: made(from("cloudy"), "cloudy", "day"), cloudyN: made(from("night"), "cloudy", "night"), rainN: SCHEMES[from("rain")].rainN, stormN: made(from("storm"), "storm", "night") };
+}
+SCHEMES.G = mixed("Claude Mix", { dawn: "E", day: "A", dusk: "A", night: "B", cloudy: "A", rain: "B", storm: "B", snow: "C", fog: "A" });
+SCHEMES.H = mixed("Your Style", {});   // app.js fills it with the person's own picks
 
 /* ---------- The grid ---------- */
 const NONE = 255;

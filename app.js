@@ -1,5 +1,5 @@
 // AEGEAN WEATHER, the app: the forecast, the hour in view, the fingers and the loop. The picture itself is art.js.
-import { SCHEMES, ART, scheme, newWorld, grid, paint, paintWall, paintDays, say, span, known, stamp, numeral, fatWide, lim } from "./art.js";
+import { SCHEMES, MOODS, BASIC, mixed, ART, scheme, newWorld, grid, paint, paintWall, paintDays, say, span, known, stamp, numeral, fatWide, lim } from "./art.js";
 
 /* ---------- What you may want to change ---------- */
 // The places of a first start. More are added in the panel, and each phone keeps its own list. tr: Turkish capitals (i, İ)
@@ -14,6 +14,7 @@ const keep = { get(k, or) { try { return JSON.parse(localStorage.getItem("aegean
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const sound = p => p && typeof p.title === "string" && Number.isFinite(p.lat) && Number.isFinite(p.lon) && typeof p.zone === "string", kept = keep.get("places", null);
 let places = Array.isArray(kept) && kept.length && kept.every(sound) ? kept : PLACES, place = (keep.get("place", 0) || 0) % places.length, set = SCHEMES[keep.get("set", "A")] ? keep.get("set", "A") : "A", far = keep.get("unit", "C") === "F";
+let picks = Object.fromEntries(Object.entries(keep.get("mix", null) ?? {}).filter(([k, id]) => MOODS[k] && BASIC.includes(id))), mood = null; SCHEMES.H = mixed("Your Style", picks);   // mood: the weather that is being picked in the panel
 const here = () => places[place], wx = p => `wx.${p.lat},${p.lon}`;
 
 /* ---------- The forecast ---------- */
@@ -172,12 +173,21 @@ const fitted = (t, room) => { if (span(t) <= room) return t; while (t.length > 1
 /* ---------- The panel: colors, place, unit ---------- */
 function words(text, size = 1) { const c = document.createElement("canvas"), n = [text].flat(); c.width = span(text) + 2; c.height = 12; c.className = "word"; c.style.setProperty("--w", c.width * size); c.style.setProperty("--h", 12 * size); const g = grid(c.width, 12, 9); say(g, n[0], 1, 3, 5); const x = c.getContext("2d"); x.fillStyle = "#fff"; for (let i = 0; i < g.a.length; i++) if (g.a[i] === 5) x.fillRect(i % c.width, floor(i / c.width), 1, 1); c.setAttribute("aria-hidden", "true"); return c; }
 function choice(text, on, run, picture) { const b = document.createElement("button"); b.className = "choice"; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", text); if (picture) b.append(picture); b.append(words(text)); b.onclick = run; return b; }
-function thumb(id) {
-  const W = 104, H = 62, d = momentAt(view), S = scheme(d, id), g = paint(newWorld(W, H), d, S, { top: 6, lid: 2, calm: 0, foot: H - 4, mx: 66, size: 0.55, big: [18, H - 2, 0.55], far: [], goat: null }, { t: 3, turn: 0.2, still: false }), c = document.createElement("canvas"), x = c.getContext("2d"); c.width = W; c.height = H; const im = x.createImageData(W, H), out = new Uint32Array(im.data.buffer), ink = packed(S.rgb); for (let i = 0; i < out.length; i++) out[i] = ink[g.a[i]]; x.putImageData(im, 0, 0); c.className = "thumb"; c.setAttribute("aria-hidden", "true"); return c;
+function thumb(id, show) {   // show: a weather of MOODS, else the moment in view
+  const W = 104, H = 62, d = show ? { ...momentAt(view), kind: MOODS[show][1], sky: MOODS[show][2], sun: { dawn: 0.05, dusk: 0.95, night: null }[MOODS[show][2]] ?? (MOODS[show][2] === "night" ? null : 0.4), moon: MOODS[show][2] === "night" ? 0.35 : null } : momentAt(view), S = scheme(d, id), g = paint(newWorld(W, H), d, S, { top: 6, lid: 2, calm: 0, foot: H - 4, mx: 66, size: 0.55, big: [18, H - 2, 0.55], far: [], goat: null }, { t: 3, turn: 0.2, still: false }), c = document.createElement("canvas"), x = c.getContext("2d"); c.width = W; c.height = H; const im = x.createImageData(W, H), out = new Uint32Array(im.data.buffer), ink = packed(S.rgb); for (let i = 0; i < out.length; i++) out[i] = ink[g.a[i]]; x.putImageData(im, 0, 0); c.className = "thumb"; c.setAttribute("aria-hidden", "true"); return c;
+}
+function blank() { const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = 104; c.height = 62; c.className = "thumb blank"; x.fillStyle = "#fff"; x.fillRect(46, 30, 12, 2); x.fillRect(51, 25, 2, 12); c.setAttribute("aria-hidden", "true"); return c; }
+function fillMix() {   // Your Style: the nine weathers, or the six sets for the one that was tapped
+  const box = $("mix"), show = () => { fill(); $("mix").scrollIntoView({ block: "nearest" }); }; box.hidden = set !== "H"; if (box.hidden) return;
+  $("mixof").replaceChildren(words(mood ? MOODS[mood][0] : "Your Style")); $("mixof").setAttribute("aria-label", mood ? MOODS[mood][0] : "Your Style"); $("mixback").hidden = !mood; $("mixback").onclick = () => { mood = null; show(); };
+  $("mixtip").textContent = mood ? (picks[mood] ? "Tap the chosen style again to empty it." : "Pick a style for this weather.") : "Tap a weather to pick its style. Empty ones use Pomegranate."; $("moods").className = mood ? "two" : "three";
+  $("moods").replaceChildren(...(mood ? BASIC.map(id => choice(SCHEMES[id].name, picks[mood] === id, () => { const { [mood]: was, ...rest } = picks; picks = was === id ? rest : { ...rest, [mood]: id }; keep.set("mix", picks); SCHEMES.H = mixed("Your Style", picks); mood = null; show(); wake(); }, thumb(id, mood)))
+    : Object.entries(MOODS).map(([k, [name]]) => { const b = choice(name, false, () => { mood = k; show(); }, picks[k] ? thumb(picks[k], k) : blank()); b.removeAttribute("aria-pressed"); b.setAttribute("aria-label", name + ", " + (picks[k] ? SCHEMES[picks[k]].name : "empty")); return b; })));
 }
 function fill() {
   if (!$("panel").open || !data) return;
-  $("sets").replaceChildren(...Object.entries(SCHEMES).map(([id, s]) => choice(s.name, id === set, () => { set = id; keep.set("set", id); fill(); wake(); }, thumb(id))));
+  $("sets").replaceChildren(...Object.entries(SCHEMES).map(([id, s]) => choice(s.name, id === set, () => { set = id; mood = null; keep.set("set", id); fill(); if (id === "H") $("mix").scrollIntoView({ block: "nearest" }); wake(); }, id === "H" && !Object.keys(picks).length ? blank() : thumb(id))));
+  fillMix();
   $("places").replaceChildren(...places.map((p, i) => {
     const row = document.createElement("div"), pick = choice(p.title, i === place, () => { open(i); fill(); }); row.className = "row"; pick.lastChild.replaceWith(words(fitted(plain(p.title), 130))); row.append(pick);
     if (places.length > 1) { const x = document.createElement("button"); x.className = "drop"; x.setAttribute("aria-label", "Remove " + p.title); x.append(words("Remove", 0.8)); x.onclick = () => drop(i); row.append(x); }
@@ -207,7 +217,7 @@ async function look() {
 }
 $("find").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(look, 350); });
 $("search").addEventListener("submit", e => { e.preventDefault(); look(); });
-$("menu").onclick = () => { $("panel").showModal(); fill(); };
+$("menu").onclick = () => { mood = null; $("panel").showModal(); fill(); };
 $("done").onclick = () => $("panel").close();
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) $("panel").close(); });
 for (const h of document.querySelectorAll("[data-word]")) h.append(words(h.dataset.word, h.dataset.size ?? 1));

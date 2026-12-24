@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Aegean Weather</title>
-<meta name="claude:search" content="A full-screen pixel-art weather app: dithered Aegean hills with turning wind turbines, olive trees and a goat above the sea. Drag across the picture to move through the day and the light, sky and colors change with it. Seven days ahead, seven color sets, any place in the world, °C or °F.">
+<meta name="claude:search" content="A full-screen pixel-art weather app: dithered Aegean hills with turning wind turbines, olive trees and a goat above the sea. Drag across the picture to move through the day and the light, sky and colors change with it. Seven days ahead, seven color sets and one to mix yourself, any place in the world, °C or °F.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" id="theme" content="#231013">
 <meta name="description" content="The weather as a small pixel world above the Aegean.">
@@ -39,11 +39,15 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 #found .choice{align-items:flex-start;justify-content:center;min-height:52px;padding:8px 12px;text-align:left}
 #found small{font:13px/1.3 system-ui,sans-serif}
 #panel #told{margin:0}
-#sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#sets,#moods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#moods.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+#mix{margin-top:12px}
+#panel #mixtip{margin:0 0 10px}
+.blank{background:var(--ink)}
 .choice{display:flex;flex-direction:column;gap:4px;padding:5px;background:var(--mid);box-shadow:inset 0 0 0 var(--px) transparent}
 .choice[aria-pressed=true]{box-shadow:inset 0 0 0 var(--px) var(--cream)}
 .thumb{width:100%;height:auto}
-#done{min-width:60px;min-height:44px;display:grid;place-items:center;background:var(--mid)}
+#done,#mixback{min-width:60px;min-height:44px;display:grid;place-items:center;background:var(--mid)}
 #panel p{margin:16px 0 0;font:13px/1.5 system-ui,sans-serif}
 #panel a{color:inherit}
 @media(min-width:700px){#panel{margin:auto}}
@@ -62,6 +66,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <dialog id="panel" aria-label="Colors and settings">
 <header><h2 data-word="Colors"></h2><button id="done" aria-label="Done" data-word="Done"></button></header>
 <div id="sets"></div>
+<section id="mix" hidden><header><h2 id="mixof"></h2><button id="mixback" aria-label="Back to all weathers" data-word="Back"></button></header><p id="mixtip"></p><div id="moods"></div></section>
 <h2 data-word="Place"></h2><div id="places"></div>
 <form id="search" role="search"><input id="find" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="60" placeholder="Add a place: type its name" aria-label="Add a place: type its name"></form>
 <div id="found"></div><p id="told" role="status"></p>
