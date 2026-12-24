@@ -32,6 +32,11 @@ export const SCHEMES = {
     rain: "13262a 2f5752 d8622c 7fa89a c8d3ae f9f3d8", rainN: "0d191b 22403e c65a2a 527c72 a2b492 f5efd4", storm: "20140f 54331d ffb01f 8a7050 d6bd8c fff3d2", stormN: "150c08 3b2212 ffa61a 6e5438 b99c6a fcedc8", snow: "253a40 6d8a86 e06a36 b6cfc4 eee9d6 fffdf4", fog: "4d2f18 9d7038 d8642a eab469 fae0a8 fff9e4",
     cloudy: "28352e 6b7350 d8602c b3b78c e6d8a8 fdf6de", cloudyN: "1a140f 43321f c2562a 7f6c4c c0a878 f8edcf" },
 };
+// A set made of moods from the others. Pomegranate's overcast is worked out from its day and rain, so it stands here as inks.
+{
+  const { A, B, C, E } = SCHEMES;
+  SCHEMES.G = { name: "Claude Mix", dawn: E.dawn, day: A.day, dusk: A.dusk, fog: A.fog, cloudy: "2f221b 646c36 ba442d 84af94 d9c078 fcf5de", night: B.night, cloudyN: B.cloudyN, rain: B.rain, rainN: B.rainN, storm: B.storm, stormN: B.stormN, snow: C.snow };
+}
 const RAMPS = { rainN: ["013", "0135", "0134", "0134", "1345", "0134", "0134", 4],   // sky, sea, land, leaves, mill, cloud, roof, spars
   day: ["45", "35", "0145", "0135", "345", "345", "024", 0], dawn: ["345", "2345", "0134", "0134", "2345", "2345", "023", 0], dusk: ["2345", "2345", "0134", "0114", "2345", "2345", "023", 0], night: ["012", "0135", "0123", "0134", "12345", "0123", "0234", 4],
   cloudy: ["345", "345", "0145", "0135", "1345", "345", "024", 0], rain: ["134", "134", "0134", "0134", "1345", "134", "023", 0], storm: ["134", "0134", "0134", "0134", "1345", "0134", "013", 0], black: ["013", "0134", "0134", "0134", "1345", "0134", "0134", 4], snow: ["345", "345", "1345", "0135", "3455", "345", "024", 0], fog: ["345", "45", "1345", "1134", "345", "45", "123", 1],

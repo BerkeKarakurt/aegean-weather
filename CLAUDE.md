@@ -6,7 +6,7 @@ A finished, tested web app that installs on an Android phone from Chrome: the we
 
 - `index.html`: the page, the tap areas and the settings panel
 - `app.js`: forecast (Open-Meteo), the hour in view, touch, the loop. The places of a first start are at the top, in `PLACES`; more are added in the panel (Open-Meteo's place search) and kept on the phone
-- `art.js`: the drawing. The six color sets are in `SCHEMES`, near the top
+- `art.js`: the drawing. The seven color sets are in `SCHEMES`, near the top; the last, Claude Mix, borrows its moods from the others
 - `sw.js`, `manifest.webmanifest`, `icon-*.png`: what makes it installable and lets it start offline
 
 ## Run it
