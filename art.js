@@ -147,10 +147,10 @@ const wallsOf = (m, ridge) => [0.13, 0.36, 0.66].map((v, i) => x => ridge(x) * 0
 function paintSky(g, d, S, o, m) {
   const { W, hz, r, dx, dy, shine } = m, calm = o.calm, most = 1 - 0.7 / (S.air.length - 1);
   for (let y = 0; y <= o.foot; y++) {
-    const f = lim((y - calm) / (hz - calm)), base = f ** 1.35 * (S.night ? 0.8 : 0.78), near = lim((y - o.top + 6) / 8), veil = 0.7 * lim((y - o.top) / 10);
+    const f = lim((y - calm) / (hz - calm)), base = f ** 1.35 * (S.night ? 0.8 : 0.78), near = lim((y - o.top + 6) / 8), veil = 0.3 + 0.4 * lim((y - o.top) / 10);
     for (let x = 0; x < W; x++) {
       if (shine) { const q = max(0, hypot(x - dx, (y - dy) * 1.15) - r) / (r * 1.5); g.tone(x, y, min(q < 6 ? base + shine * (S.night ? 0.55 : 0.6) * Math.exp(-q) * near : base, most), S.air); }
-      else g.tone(x, y, veil ? base + (soft(x / 21, y / 6) - 0.5) * veil : base, S.air);
+      else g.tone(x, y, S.veiled ? base + (soft(x / 21, y / 6) - 0.5) * veil : base, S.air);
     }
   }
 }
@@ -175,6 +175,10 @@ function paintClouds(g, d, S, o, m, t) {
       if (z >= 0) g.tone(x, y, 0.58 + n * 0.62 - low - 0.22 * lim((y - cy + 4 * k) / (6 * k)), S.cloud);
     }
   };
+  if (o.top > 60 && (d.kind === "partly" || (S.veiled && !S.fog))) {   // behind the words too: darker there when the words are light, so that they stay clear
+    const low = S.onAir === 5 ? 0.34 : 0, few = d.kind === "partly";
+    cloud(W * 0.8, o.top * 0.42, (few ? 0.5 : 0.95) * K, low, 0.6); if (!few) { cloud(W * 0.2, o.top * 0.66, 0.85 * K, low, 0.75); cloud(W * 0.55, o.top * 0.95, 0.9 * K, low * 0.7, 0.85); }
+  }
   if (d.kind === "partly") { cloud(W * 0.3, o.top + lane * 0.52, 0.62 * K, 0, 1); cloud(W * 0.93, o.top + lane * 0.36, 0.5 * K, 0, 0.7); cloud(W * 0.64, o.top + lane * 0.7, 0.42 * K, 0, 0.5); cloud(dx + (dx > W / 2 ? -1 : 1) * r * 2.3 + 3 * sin(t / 9), dy + r * 0.3, 0.46 * K, 0, 0); }
   else if (S.veiled && !S.fog) { cloud(W * 0.12, o.top + lane * 0.42, 1.05 * K, 0.1, 1); cloud(W * 0.88, o.top + lane * 0.5, 1.15 * K, 0.12, 0.8); cloud(W * 0.42, o.top + lane * 0.58, 0.9 * K, 0.05, 1.2); cloud(W * 0.66, o.top + lane * 0.3, 0.95 * K, 0.05, 0.9); if (W > 280) cloud(W * 0.26, o.top + lane * 0.3, 0.9 * K, 0.08, 0.7); }
 }
@@ -262,14 +266,15 @@ function paintGrass(g, S, foot, k, gust) {   // grass, poppies and thistles on t
     if (S.snow) for (const p of [-2, -1, 1, 2]) g.put(X + p, Y - 5, 5);
   }
 }
-function paintFalling(g, d, S, top, foot, t) {
+function paintFalling(g, d, S, top, foot, t, words) {   // above the line `words` it falls behind the lettering, in a darker ink when the letters are light
   if (!S.wet && !S.snow) return;
   const high = foot - top, n = g.W * high / (S.storm ? 88 : d.kind === "drizzle" ? 150 : S.snow ? 62 : 80), slant = S.storm ? 0.8 : 0.34, len = S.storm ? 6 : d.kind === "drizzle" ? 3 : 5;
   for (let i = 0; i < n; i++) {
     const pace = S.snow ? 9 + 7 * rnd(i, 61) : (S.storm ? 150 : d.kind === "drizzle" ? 70 : 110) * (0.85 + 0.3 * rnd(i, 61)), fall = rnd(i, 53) * high + t * pace, y = top + floor(fall % high), turn = floor(fall / high);
     const x = S.snow ? rnd(i, 51 + turn) * g.W + 4 * sin(t * 0.9 + i) : ((rnd(i, 51 + turn) * g.W - (y - top) * slant) % g.W + g.W) % g.W;
-    if (S.snow) { g.put(x, y, 5); if (rnd(i, 57) > 0.6) { g.put(x + 1, y, 5); g.put(x, y + 1, 5); g.put(x + 1, y + 1, 5); } }
-    else for (let j = 0; j < len; j++) g.put(x - j * slant, y + j, S.storm || i % 3 ? 5 : 4);
+    const dim = y < words && S.onAir === 5, c = dim ? 3 : 5;
+    if (S.snow) { g.put(x, y, c); if (rnd(i, 57) > 0.6) { g.put(x + 1, y, c); g.put(x, y + 1, c); g.put(x + 1, y + 1, c); } }
+    else for (let j = 0; j < len; j++) g.put(x - j * slant, y + j, dim ? 3 : S.storm || i % 3 ? 5 : 4);
   }
 }
 function paintFog(g, m, o, t) {
@@ -307,7 +312,7 @@ export function paint(w, d, S, o, clock) {
   if (o.goat) paintGoat(g, S, m, o, walls, T);
   if (S.fog) paintFog(g, m, o, T);
   paintTree(g, S, m, sway(o.big[0]), ...o.big);
-  paintFalling(g, d, S, o.top - 6, o.foot - 2, T);
+  paintFalling(g, d, S, 0, o.foot - 2, T, o.top - 6);
   g.lay(w.earth.a);
   paintGrass(g, S, o.foot, max(m.s, 0.6) ** 0.8, x => sway(x, 1.3));
   return g;
