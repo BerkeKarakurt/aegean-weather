@@ -72,7 +72,8 @@ Object.assign(FACE, { a: "00c2eie", b: "ggsiiis", c: "00cgggc", d: "22eiiie", e:
   0: "ciiiiic", 1: "8o8888s", 2: "ci248gu", 3: "s22c22s", 4: "iiiu222", 5: "uggs22s", 6: "cggsiic", 7: "u224488", 8: "ciiciic", 9: "ciie22c", "°": "8k80000", ":": "00g0g00", "-": "000s000", "−": "000s000", "–": "000u000", "—": "000u000", "%": "pq248bj", ".": "000000g", ",": "0000008g", "/": "22448gg", "'": "gg00000", "’": "gg00000", "·": "000g000", "+": "008s800", "(": "8ggggg8", ")": "g88888g", "!": "ggggg0g", "?": "ci24404" });
 const MARK = { "\u0307": "08", "\u0308": "0k", "\u0306": "ic", "\u0301": "48", "\u0300": "84", "\u0302": "8k", "\u0303": "ak", "\u030a": "88", "\u030c": "k8", "\u0304": "0s" }, TAIL = /[\u0327\u0328]/;
 const wideOf = k => { const f = FACE[k]; if (!f) return 2; let or = 0; for (const r of f) or |= parseInt(r, 32); for (let n = 5; n; n--) if (or & (32 >> n)) return n; return 0; };
-const glyphs = t => [...String(t).normalize("NFD").replace(/i\u0307/g, "i")], known = t => glyphs(t).every(k => k === " " || FACE[k] || MARK[k] || TAIL.test(k));
+const glyphs = t => [...String(t).normalize("NFD").replace(/i\u0307/g, "i")];
+export const known = t => glyphs(t).every(k => k === " " || FACE[k] || MARK[k] || TAIL.test(k));
 export const span = t => (known(t) ? glyphs(t).reduce((s, k) => s + (MARK[k] || TAIL.test(k) ? 0 : wideOf(k) + 1), -1) : 5 * String(t).length);
 // Writes t with its top at y. halo: the ink laid flat around the letters, so that no dither touches them.
 export function say(g, t, x, y, ink, halo, align = 0) {

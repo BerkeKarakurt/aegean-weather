@@ -1,6 +1,6 @@
 // Keeps the app itself for the times with no connection. Always asks the network first, so an update shows at the next start.
 // The forecast is not kept here: app.js keeps the last one and says how old it is.
-const SHELF = "aegean-1", FILES = ["./", "app.js", "art.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const SHELF = "aegean-2", FILES = ["./", "app.js", "art.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(SHELF).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => k.startsWith("aegean-") && k !== SHELF).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {

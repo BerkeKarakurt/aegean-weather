@@ -1,17 +1,20 @@
 // AEGEAN WEATHER, the app: the forecast, the hour in view, the fingers and the loop. The picture itself is art.js.
-import { SCHEMES, ART, scheme, newWorld, grid, paint, paintWall, paintDays, say, span, stamp, numeral, fatWide, lim } from "./art.js";
+import { SCHEMES, ART, scheme, newWorld, grid, paint, paintWall, paintDays, say, span, known, stamp, numeral, fatWide, lim } from "./art.js";
 
 /* ---------- What you may want to change ---------- */
+// The places of a first start. More are added in the panel, and each phone keeps its own list. tr: Turkish capitals (i, İ)
 const PLACES = [
-  { name: "GAZİEMİR", title: "Gaziemir", lat: 38.32, lon: 27.14 },
-  { name: "BORNOVA", title: "Bornova", lat: 38.46, lon: 27.22 },
+  { title: "Gaziemir", lat: 38.32, lon: 27.14, zone: "Europe/Istanbul", tr: true },
+  { title: "Bornova", lat: 38.46, lon: 27.22, zone: "Europe/Istanbul", tr: true },
 ];
-const ZONE = "Europe/Istanbul", FRESH = 20 * 60e3, BACK_AFTER = 60e3, DRAG_HOURS = 16; // a drag over the whole width moves this many hours
+const FRESH = 20 * 60e3, BACK_AFTER = 60e3, DRAG_HOURS = 16; // a drag over the whole width moves this many hours
 
 const HOUR = 3600e3, $ = id => document.getElementById(id), { floor, round, min, max, abs } = Math;
 const keep = { get(k, or) { try { return JSON.parse(localStorage.getItem("aegean." + k)) ?? or; } catch { return or; } }, set(k, v) { try { localStorage.setItem("aegean." + k, JSON.stringify(v)); } catch { /* private window */ } } };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-let place = keep.get("place", 0) % PLACES.length, set = SCHEMES[keep.get("set", "A")] ? keep.get("set", "A") : "A", far = keep.get("unit", "C") === "F";
+const sound = p => p && typeof p.title === "string" && Number.isFinite(p.lat) && Number.isFinite(p.lon) && typeof p.zone === "string", kept = keep.get("places", null);
+let places = Array.isArray(kept) && kept.length && kept.every(sound) ? kept : PLACES, place = (keep.get("place", 0) || 0) % places.length, set = SCHEMES[keep.get("set", "A")] ? keep.get("set", "A") : "A", far = keep.get("unit", "C") === "F";
+const here = () => places[place], wx = p => `wx.${p.lat},${p.lon}`;
 
 /* ---------- The forecast ---------- */
 // WMO weather codes: [picture, words by day, words by night]
@@ -21,32 +24,35 @@ let data = null, trouble = false, asking = false;
 
 // hours: t (ms), temp, code, rain, wind. days: code, high, low, up (sunrise), down (sunset). The first hour is midnight of the first day
 async function ask(p) {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timeformat=unixtime&timezone=${encodeURIComponent(ZONE)}&forecast_days=7`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&timeformat=unixtime&timezone=${encodeURIComponent(p.zone)}&forecast_days=7`;
   const r = await fetch(url, { signal: AbortSignal.timeout?.(15000) }); if (!r.ok) throw new Error("Open-Meteo " + r.status);
   const j = await r.json(), h = j.hourly, d = j.daily, c = j.current;
   return { at: Date.now(), now: { temp: c.temperature_2m, code: c.weather_code, wind: c.wind_speed_10m },
     hours: h.time.map((t, i) => ({ t: t * 1000, temp: h.temperature_2m[i], code: h.weather_code[i], rain: h.precipitation_probability?.[i] ?? null, wind: h.wind_speed_10m[i] })).filter(x => x.temp != null),
-    days: d.time.map((t, i) => ({ code: d.weather_code[i], high: d.temperature_2m_max[i], low: d.temperature_2m_min[i], up: d.sunrise[i] * 1000, down: d.sunset[i] * 1000 })) };
+    days: d.time.map((t, i) => ({ code: d.weather_code[i], high: d.temperature_2m_max[i], low: d.temperature_2m_min[i], ...light(t * 1000, d.sunrise[i] * 1000, d.sunset[i] * 1000) })) };
 }
+// Near the poles a day can have no sunrise: then a minute of sun at noon stands for the dark day. A day with no sunset runs from midnight to midnight
+const light = (day, up, down) => (down > up ? { up, down } : { up: day + 12 * HOUR, down: day + 12 * HOUR + 60e3 });
 // Shown only when there is neither a connection nor an earlier forecast, and then it says so
 function sample() {
-  const now = Date.now(), off = 3 * HOUR, start = floor((now + off) / 864e5) * 864e5 - off, sky = [[1, 1, 2, 2, 1, 0, 1, 2], [3, 3, 61, 63, 65, 63, 61, 3], [80, 95, 95, 3, 2, 80, 95, 95], [2, 2, 1, 0, 0, 0, 0, 0], [45, 45, 45, 2, 2, 1, 1, 45], [3, 71, 73, 73, 75, 73, 71, 3], [0, 0, 0, 0, 1, 1, 0, 0]], warm = [15, 13, 13, 17, 12, 1, 9];
+  const now = Date.now(), off = offset(now), start = floor((now + off) / 864e5) * 864e5 - off, sky = [[1, 1, 2, 2, 1, 0, 1, 2], [3, 3, 61, 63, 65, 63, 61, 3], [80, 95, 95, 3, 2, 80, 95, 95], [2, 2, 1, 0, 0, 0, 0, 0], [45, 45, 45, 2, 2, 1, 1, 45], [3, 71, 73, 73, 75, 73, 71, 3], [0, 0, 0, 0, 1, 1, 0, 0]], warm = [15, 13, 13, 17, 12, 1, 9];
   const hours = Array.from({ length: 168 }, (_, i) => { const d = floor(i / 24), h = i % 24, code = sky[d][floor(h / 3)]; return { t: start + i * HOUR, temp: warm[d] - 4 + 4 * Math.cos((h - 14.5) / 12 * Math.PI) * (d === 5 ? 0.5 : 1), code, rain: code > 90 ? 90 : code > 50 ? 70 : code === 3 ? 25 : 5, wind: code > 90 ? 48 : 10 + 9 * Math.sin(i / 7) ** 2 }; });
   return { at: now, sample: true, now: null, hours, days: warm.map((w, d) => { const of = hours.slice(d * 24, d * 24 + 24).map(x => x.temp); return { code: sky[d][4], high: max(...of), low: min(...of), up: start + d * 864e5 + 8.4 * HOUR, down: start + d * 864e5 + 17.95 * HOUR }; }) };
 }
 const live = d => d && d.hours?.length > 24 && d.hours[0].t <= Date.now() && d.hours.at(-1).t > Date.now();
 async function refresh(force) {
   if (asking || (!force && data && !data.sample && !trouble && Date.now() - data.at < FRESH)) return;
-  asking = true; const p = place;
-  try { const got = await ask(PLACES[p]); keep.set("wx." + p, got); if (p === place) { data = got; trouble = false; } } catch (e) { console.warn(String(e)); if (p === place) trouble = true; }
-  asking = false; if (p !== place) return refresh(true);
+  asking = true; const p = here();
+  try { const got = await ask(p); if (places.includes(p)) keep.set(wx(p), got); if (p === here()) { data = got; trouble = false; } } catch (e) { console.warn(String(e)); if (p === here()) trouble = true; }
+  asking = false; if (p !== here()) return refresh(true);
   if (!data) data = sample(); if (sel === null) view = Date.now(); wake();
 }
-function open(p) { place = p; keep.set("place", p); const old = keep.get("wx." + p, null); data = live(old) ? old : null; trouble = false; refresh(true); wake(); }
+function open(p) { place = p; keep.set("place", p); const old = keep.get(wx(here()), null); data = live(old) ? old : null; trouble = false; sel = null; sweep = null; view = Date.now(); shown = null; refresh(true); wake(); }
 
 /* ---------- One moment ---------- */
 const clock24 = !new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12;
-const fmt = o => { const f = new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, ...o }); return t => f.format(t); };
+const fmt = o => { const all = {}; return t => (all[here().zone] ??= new Intl.DateTimeFormat("en-GB", { timeZone: here().zone, ...o })).format(t); };   // in the time zone of the place in view
+const offset = t => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: here().zone, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(t).map(q => [q.type, +q.value])); return round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - t) / 9e5) * 9e5; };
 const weekday = fmt({ weekday: "short" }), date = fmt({ weekday: "short", day: "numeric", month: "short" }), hourNo = fmt({ hour: "2-digit", hourCycle: "h23" }), minuteNo = fmt({ minute: "2-digit" });
 const clockOf = (t, full = true) => { const h = Number(hourNo(t)), m = String(minuteNo(t)).padStart(2, "0"); return clock24 ? String(h).padStart(2, "0") + ":" + m : (h % 12 || 12) + (full ? ":" + m : "") + (h < 12 ? " AM" : " PM"); };
 const deg = c => String(round(far ? c * 9 / 5 + 32 : c)).replace("-0", "0");
@@ -90,8 +96,9 @@ const MIX = Array.from({ length: 64 }, (_, i) => { let v = 0, x = i & 7, y = i >
 
 let shown = null, turn = 0, last = 0;
 function draw(ms) {
-  const d = momentAt(view), S = scheme(d, set), g = paint(world, d, S, L.box, { t: ms / 1000, turn, still: calm.matches }), ink = S.onAir, halo = S.air[0], P = PLACES[place];
-  const w = say(g, P.name, L.x, L.y, ink, halo), note = data.sample ? "Sample weather" : Date.now() - data.at > 3 * HOUR ? floor((Date.now() - data.at) / HOUR) + "h old" : trouble ? "Offline" : "";
+  const d = momentAt(view), S = scheme(d, set), g = paint(world, d, S, L.box, { t: ms / 1000, turn, still: calm.matches }), ink = S.onAir, halo = S.air[0];
+  const note = data.sample ? "Sample weather" : Date.now() - data.at > 3 * HOUR ? floor((Date.now() - data.at) / HOUR) + "h old" : trouble ? "Offline" : "";
+  const w = say(g, fitted(capitals(here()), L.W - 2 * L.x - 21 - (note ? span("· " + note) + 4 : 0)), L.x, L.y, ink, halo); if (L.named !== w) { L.named = w; put("place", L.x - 5, L.y - 8, max(60, w + 14), 22); }
   if (note) say(g, "· " + note, L.x + w + 4, L.y, ink, halo);
   const when = say(g, sel === null ? date(view) + ", " + clockOf(view) : date(view) + ", " + clockOf(view), L.x, L.y + 13, ink, halo);
   $("back").hidden = sel === null;
@@ -120,7 +127,7 @@ function color(g, S, ms) {   // a new set of inks arrives as a dithered front, n
 function tell(d, S) {   // for screen readers, the bars of the phone and the panel
   const c = i => `rgb(${S.rgb[i]})`, st = document.documentElement.style; $("theme").content = c(S.air[0]); st.setProperty("--ink", c(0)); st.setProperty("--mid", c(1)); st.setProperty("--hot", c(2)); st.setProperty("--pale", c(4)); st.setProperty("--cream", c(5));
   $("hour").setAttribute("aria-valuenow", d.day * 24 + d.at); $("hour").setAttribute("aria-valuetext", `${date(view)}, ${clockOf(view)}: ${d.word}, ${d.temp} degrees`);
-  $("place").setAttribute("aria-label", `${PLACES[place].title}. Show ${PLACES[(place + 1) % PLACES.length].title}`); $("temp").setAttribute("aria-label", `${d.temp} degrees ${far ? "Fahrenheit" : "Celsius"}. Change the unit`);
+  $("place").setAttribute("aria-label", here().title + (places.length > 1 ? ". Show " + places[(place + 1) % places.length].title : ". Change the place")); $("temp").setAttribute("aria-label", `${d.temp} degrees ${far ? "Fahrenheit" : "Celsius"}. Change the unit`);
   $("days").replaceChildren(...d.days.map((q, i) => { const b = document.createElement("button"); b.setAttribute("aria-label", `${q.label}: high ${q.high}, low ${q.low}`); if (i === d.day) b.setAttribute("aria-current", "date"); Object.assign(b.style, { left: (L.days.x + i * L.days.wide) * L.css + "px", top: (L.days.y - 5) * L.css + "px", width: L.days.wide * L.css + "px", height: 52 * L.css + "px" }); b.onclick = () => pickDay(i); return b; }));
 }
 
@@ -153,8 +160,14 @@ canvas.addEventListener("dblclick", () => go(null));
 $("hour").addEventListener("keydown", e => { const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 24, PageDown: -24 }[e.key]; if (by) { e.preventDefault(); go(floor(view / HOUR) * HOUR + by * HOUR, abs(by) > 1); } });
 addEventListener("keydown", e => { if (e.key === "Escape" && !$("panel").open) go(null); });
 $("back").onclick = () => go(null);
-$("place").onclick = () => { open((place + 1) % PLACES.length); fill(); };
+$("place").onclick = () => { if (places.length > 1) open((place + 1) % places.length); else $("menu").click(); };
 $("temp").onclick = () => { far = !far; keep.set("unit", far ? "F" : "C"); shown = null; fill(); wake(); };
+
+/* ---------- Names in the pixel face ---------- */
+const PLAIN = { ß: "ss", ø: "o", Ø: "O", ł: "l", Ł: "L", đ: "d", Đ: "D", ð: "d", Ð: "D", æ: "ae", Æ: "AE", œ: "oe", Œ: "OE", þ: "th", Þ: "Th", "‘": "'", "ʻ": "'", "ʼ": "'", "`": "'" };
+const plain = t => [...t].map(k => PLAIN[k] ?? k).filter(k => k === " " || known(k)).join("").replace(/ +/g, " ").trim() || "Place";
+const capitals = p => (p.tr ? plain(p.title.toLocaleUpperCase("tr")) : plain(p.title).toUpperCase());
+const fitted = (t, room) => { if (span(t) <= room) return t; while (t.length > 1 && span(t + "..") > room) t = t.slice(0, -1).trimEnd(); return t + ".."; };
 
 /* ---------- The panel: colors, place, unit ---------- */
 function words(text, size = 1) { const c = document.createElement("canvas"), n = [text].flat(); c.width = span(text) + 2; c.height = 12; c.className = "word"; c.style.setProperty("--w", c.width * size); c.style.setProperty("--h", 12 * size); const g = grid(c.width, 12, 9); say(g, n[0], 1, 3, 5); const x = c.getContext("2d"); x.fillStyle = "#fff"; for (let i = 0; i < g.a.length; i++) if (g.a[i] === 5) x.fillRect(i % c.width, floor(i / c.width), 1, 1); c.setAttribute("aria-hidden", "true"); return c; }
@@ -165,9 +178,35 @@ function thumb(id) {
 function fill() {
   if (!$("panel").open || !data) return;
   $("sets").replaceChildren(...Object.entries(SCHEMES).map(([id, s]) => choice(s.name, id === set, () => { set = id; keep.set("set", id); fill(); wake(); }, thumb(id))));
-  $("places").replaceChildren(...PLACES.map((p, i) => choice(p.title, i === place, () => { open(i); fill(); })));
+  $("places").replaceChildren(...places.map((p, i) => {
+    const row = document.createElement("div"), pick = choice(p.title, i === place, () => { open(i); fill(); }); row.className = "row"; pick.lastChild.replaceWith(words(fitted(plain(p.title), 130))); row.append(pick);
+    if (places.length > 1) { const x = document.createElement("button"); x.className = "drop"; x.setAttribute("aria-label", "Remove " + p.title); x.append(words("Remove", 0.8)); x.onclick = () => drop(i); row.append(x); }
+    return row;
+  }));
   $("units").replaceChildren(...["C", "F"].map(u => choice("°" + u, far === (u === "F"), () => { far = u === "F"; keep.set("unit", u); shown = null; fill(); wake(); })));
 }
+/* ---------- Any place in the world: Open-Meteo's free search ---------- */
+const FIND = "https://geocoding-api.open-meteo.com/v1/";
+let typing = 0, looking = null;
+function drop(i) { const was = here(), gone = places[i]; places = places.filter(p => p !== gone); try { localStorage.removeItem("aegean." + wx(gone)); } catch { /* private window */ } keep.set("places", places); if (gone === was) open(min(i, places.length - 1)); else { place = places.indexOf(was); keep.set("place", place); shown = null; wake(); } fill(); }
+async function add(r) {
+  let title = r.name; const tr = r.country_code === "TR";
+  if (tr) try { title = (await (await fetch(`${FIND}get?id=${r.id}&language=tr`, { signal: AbortSignal.timeout?.(4000) })).json()).name || title; } catch { /* the English name will do */ }
+  const p = { title, lat: round(r.latitude * 100) / 100, lon: round(r.longitude * 100) / 100, zone: r.timezone, tr }; if (!sound(p)) return say2("That place has no forecast.");
+  let i = places.findIndex(q => q.lat === p.lat && q.lon === p.lon); if (i < 0) { i = places.length; places = [...places, p]; keep.set("places", places); }
+  $("find").value = ""; say2(""); $("panel").close(); open(i);
+}
+const say2 = t => { $("found").replaceChildren(); $("told").textContent = t; };
+async function look() {
+  clearTimeout(typing); looking?.abort(); const q = $("find").value.trim(); if (q.length < 2) return say2(""); const own = looking = new AbortController(), late = setTimeout(() => own.abort("late"), 10000);
+  try {
+    const r = await fetch(`${FIND}search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`, { signal: own.signal }); if (!r.ok) throw new Error("search " + r.status);
+    const all = ((await r.json()).results ?? []).filter(x => x.timezone); if (own !== looking) return; say2(all.length ? "" : "No place found. Try another spelling.");
+    $("found").replaceChildren(...all.map(x => { const b = document.createElement("button"), small = document.createElement("small"); small.textContent = [x.admin1, x.country].filter(Boolean).join(", "); b.className = "choice"; b.setAttribute("aria-label", "Add " + [x.name, small.textContent].filter(Boolean).join(", ")); b.append(words(fitted(plain(x.name), 150)), small); b.onclick = () => add(x); return b; }));
+  } catch { if (own === looking) say2("The search needs a connection. Try again."); } finally { clearTimeout(late); }
+}
+$("find").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(look, 350); });
+$("search").addEventListener("submit", e => { e.preventDefault(); look(); });
 $("menu").onclick = () => { $("panel").showModal(); fill(); };
 $("done").onclick = () => $("panel").close();
 $("panel").addEventListener("click", e => { if (e.target === $("panel")) $("panel").close(); });
@@ -192,6 +231,6 @@ addEventListener("online", () => refresh(true));
 setInterval(() => refresh(), 5 * 60e3);
 
 layout();
-{ const old = keep.get("wx." + place, null); if (live(old)) { data = old; wake(); } }
+{ const old = keep.get(wx(here()), null); if (live(old)) { data = old; wake(); } }
 refresh(true);
 if ("serviceWorker" in navigator && isSecureContext && self === top) navigator.serviceWorker.register("./sw.js").catch(() => {});

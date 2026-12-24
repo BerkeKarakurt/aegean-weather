@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Aegean Weather</title>
-<meta name="claude:search" content="A full-screen pixel-art weather app: dithered Aegean hills with turning wind turbines, olive trees and a goat above the sea. Drag across the picture to move through the day and the light, sky and colors change with it. Seven days ahead, six color sets, two places, °C or °F.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:search" content="A full-screen pixel-art weather app: dithered Aegean hills with turning wind turbines, olive trees and a goat above the sea. Drag across the picture to move through the day and the light, sky and colors change with it. Seven days ahead, six color sets, any place in the world, °C or °F.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" id="theme" content="#231013">
 <meta name="description" content="The weather as a small pixel world above the Aegean.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -30,6 +30,15 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 .word{width:calc(var(--w)*var(--px)*.92);height:calc(var(--h)*var(--px)*.92);flex:none}
 .row{display:flex;gap:8px}
 .row .choice{flex:1;align-items:center;justify-content:center;min-height:46px}
+#places,#found{display:grid;gap:8px}
+#places .choice,#found .choice{min-width:0}
+.drop{flex:none;min-height:46px;padding:0 10px;display:grid;place-items:center}
+#find{width:100%;min-height:46px;margin:8px 0;padding:0 12px;border:0;border-radius:0;appearance:none;-webkit-appearance:none;background:var(--cream);color:var(--ink);font:16px system-ui,sans-serif;user-select:text;-webkit-user-select:text}
+#find::-webkit-search-cancel-button{display:none}
+#find::placeholder{color:var(--ink);opacity:.75}
+#found .choice{align-items:flex-start;justify-content:center;min-height:52px;padding:8px 12px;text-align:left}
+#found small{font:13px/1.3 system-ui,sans-serif}
+#panel #told{margin:0}
 #sets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .choice{display:flex;flex-direction:column;gap:4px;padding:5px;background:var(--mid);box-shadow:inset 0 0 0 var(--px) transparent}
 .choice[aria-pressed=true]{box-shadow:inset 0 0 0 var(--px) var(--cream)}
@@ -53,7 +62,9 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 <dialog id="panel" aria-label="Colors and settings">
 <header><h2 data-word="Colors"></h2><button id="done" aria-label="Done" data-word="Done"></button></header>
 <div id="sets"></div>
-<h2 data-word="Place"></h2><div class="row" id="places"></div>
+<h2 data-word="Place"></h2><div id="places"></div>
+<form id="search" role="search"><input id="find" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="60" placeholder="Add a place: type its name" aria-label="Add a place: type its name"></form>
+<div id="found"></div><p id="told" role="status"></p>
 <h2 data-word="Temperature"></h2><div class="row" id="units"></div>
 <p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0).</p>
 </dialog>
